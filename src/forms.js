@@ -15,12 +15,13 @@
  *
  * Without JS the file input is ignored and the text fields still submit.
  */
+import { prepareUploadImage } from './prepare-upload-image.js'
 
 const DEFAULT_PRESIGN_URL = '/app/forms/presign'
 
 function fileInputs(form) {
   return Array.from(form.querySelectorAll('input[type="file"]')).filter(
-    (input) => input.name && input.files && input.files.length > 0,
+    (input) => !input.disabled && input.name && input.files && input.files.length > 0,
   )
 }
 
@@ -37,23 +38,30 @@ function uploadErrorMessage(file, status) {
 }
 
 async function uploadOne(presignUrl, file, subRand) {
-  const contentType = file.type || 'application/octet-stream'
+  file = await prepareUploadImage(file)
+  let status
+  try {
+    const presignResp = await fetch(presignUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, content_type: file.type || 'application/octet-stream', sub_rand: subRand }),
+    })
+    status = presignResp.status
+    if (!presignResp.ok) throw new Error('Presign rejected')
 
-  const presignResp = await fetch(presignUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filename: file.name, content_type: contentType, sub_rand: subRand }),
-  })
-  if (!presignResp.ok) throw new Error(uploadErrorMessage(file, presignResp.status))
+    const { url, fields, key } = await presignResp.json()
+    const form = new FormData()
+    Object.entries(fields).forEach(([k, v]) => form.append(k, v))
+    form.append('file', file)
 
-  const { url, fields, key } = await presignResp.json()
-  const form = new FormData()
-  Object.entries(fields).forEach(([k, v]) => form.append(k, v))
-  form.append('file', file)
-
-  const uploadResp = await fetch(url, { method: 'POST', body: form })
-  if (!uploadResp.ok) throw new Error(uploadErrorMessage(file, uploadResp.status))
-  return key
+    status = undefined
+    const uploadResp = await fetch(url, { method: 'POST', body: form })
+    status = uploadResp.status
+    if (!uploadResp.ok) throw new Error('Storage rejected')
+    return key
+  } catch (cause) {
+    throw new Error(uploadErrorMessage(file, status), { cause })
+  }
 }
 
 function setHidden(form, name, value) {
@@ -67,10 +75,15 @@ function setHidden(form, name, value) {
   input.value = value
 }
 
-function setBusy(form, busy) {
-  const submit = form.querySelector('[type="submit"]')
-  if (submit) submit.disabled = busy
-  form.classList.toggle('r2-uploading', busy)
+function setBusy(form) {
+  const controls = Array.from(form.querySelectorAll('input[type="file"], input[type="submit"], button[type="submit"], button:not([type])'))
+  const disabled = controls.map((control) => control.disabled)
+  controls.forEach((control) => (control.disabled = true))
+  form.classList.add('r2-uploading')
+  return () => {
+    controls.forEach((control, index) => (control.disabled = disabled[index]))
+    form.classList.remove('r2-uploading')
+  }
 }
 
 function errorTarget(form) {
@@ -104,35 +117,35 @@ function attach(form) {
   let uploading = false
 
   form.addEventListener('submit', async (event) => {
-    if (uploading) return
-    const inputs = fileInputs(form)
+    if (uploading) {
+      event.preventDefault()
+      return
+    }
+    const inputs = fileInputs(form).map((input) => ({ name: input.name, files: Array.from(input.files) }))
     if (inputs.length === 0) return // nothing to upload — let it submit
 
     event.preventDefault()
     uploading = true
-    setBusy(form, true)
+    const restoreControls = setBusy(form)
     clearError(form)
 
     // One random group id per submission so its files share a key prefix.
     const subRand = randId()
-    const attachments = {}
+    const attachments = Object.create(null)
 
     try {
       for (const input of inputs) {
-        const keys = []
+        const keys = attachments[input.name] || (attachments[input.name] = [])
         for (const file of input.files) {
           keys.push(await uploadOne(presignUrl, file, subRand))
         }
-        attachments[input.name] = keys
-        input.disabled = true // post only keys, not the raw file part
       }
 
       setHidden(form, '_attachments', JSON.stringify(attachments))
-      form.submit() // native submit() does not re-fire the submit event
+      HTMLFormElement.prototype.submit.call(form) // sole successful exit; no submit event
     } catch (err) {
       uploading = false
-      setBusy(form, false)
-      inputs.forEach((i) => (i.disabled = false))
+      restoreControls()
       showError(form, err)
     }
   })

@@ -1,7 +1,7 @@
 {
   "name": "@r2ware/sdk",
   "version": "0.1.0",
-  "description": "Zero-dependency JavaScript SDK for adding r2ware platform features — forms, shop, e-signatures, sharing — to any static website.",
+  "description": "Browser JavaScript SDK for adding r2ware platform features — forms, shop, e-signatures, sharing — to any static website.",
   "type": "module",
   "files": [
     "dist/"
@@ -16,6 +16,8 @@
   "sideEffects": true,
   "scripts": {
     "build": "node build.mjs",
+    "test:images": "node test/serve-image-preparation.mjs",
+    "test:forms": "node test/serve-form-lifecycle.mjs",
     "prepublishOnly": "npm run build"
   },
   "publishConfig": {
@@ -29,12 +31,11 @@
   "bugs": {
     "url": "https://github.com/r2waredev/sdk/issues"
   },
-  "license": "MIT",
+  "license": "(MIT AND LGPL-3.0-or-later)",
   "keywords": [
     "r2ware",
     "sdk",
     "vanilla-js",
-    "zero-dependency",
     "static-site",
     "jekyll",
     "forms",
@@ -43,5 +44,9 @@
   ],
   "devDependencies": {
     "esbuild": "^0.24.0"
+  },
+  "dependencies": {
+    "browser-image-compression": "2.0.2",
+    "heic-to": "1.6.6"
   }
 }

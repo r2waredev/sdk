@@ -1,10 +1,10 @@
 # @r2ware/sdk
 
-Zero-dependency JavaScript SDK for adding r2ware platform features — **forms**,
+Browser JavaScript SDK for adding r2ware platform features — **forms**,
 **shop**, **e-signatures**, and **sharing** — to any static website.
 
-- **Vanilla JS, no dependencies.** No frameworks, no design systems, no icon fonts.
-- **One small bundle** (~19 KB JS, ~1 KB CSS). Each widget self-gates on its own
+- **Vanilla JS.** Image preparation uses pinned codec/compression libraries; no UI framework.
+- **One bundle**, including the HEIC decoder (see CONTRACT.md for measured size). Each widget self-gates on its own
   markup, so the SDK stays inert until a page actually uses a feature.
 - **Markup-driven.** Drop in `data-r2-*` attributes; no JavaScript to write.
 
@@ -132,4 +132,4 @@ mapping from the legacy (pre-SDK) markup.
 
 ## License
 
-MIT
+SDK code: MIT. Bundled decoder: LGPL-3.0-or-later; see distributed THIRD-PARTY-NOTICES.txt and CONTRACT.md.
